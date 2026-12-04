@@ -1,0 +1,10 @@
+SH.pm is installed into perl vendorlib, not next to the site config.
+
+--- spamassassin-dqs-1.5.1.orig/4.0.0+/sh.pre	2023-10-17 10:14:17.000000000 +0200
++++ spamassassin-dqs-1.5.1/4.0.0+/sh.pre	2026-12-03 11:26:14.085509526 +0100
+@@ -1,4 +1,4 @@
+-loadplugin      Mail::SpamAssassin::Plugin::SH <config_directory>/SH.pm
++loadplugin      Mail::SpamAssassin::Plugin::SH
+ 
+ # In case you already loaded Shortcircuit and HashBL in v320.pre , you can comment the following line.
+ # Leaving it uncommented with the same line in v320.pre uncommented too doesn't cause problems

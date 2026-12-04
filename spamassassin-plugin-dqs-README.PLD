@@ -1,0 +1,45 @@
+Enabling Spamhaus DQS
+=====================
+
+These steps replace the installation steps in README.md.
+
+1. Register a DQS key:
+   https://github.com/spamhaus/spamassassin-dqs#how-do-i-register-a-dqs-key
+   spamassassin-dqs-hbltest tells whether the key also covers HBL (paid).
+
+2. Copy the files into the SpamAssassin site config. sh.pre loads the
+   plugin, sh.cf holds the rules, sh_scores.cf their scores. sh.cf (and
+   sh_hbl.cf with HBL) will carry the key, so they are readable only by the
+   users running spamassassin, here amavisd (for any user: -m 644, no -g):
+
+     cd /etc/mail/spamassassin
+     install -m 644 /usr/share/spamassassin-plugin-dqs/sh.pre .
+     install -m 644 /usr/share/spamassassin-plugin-dqs/sh_scores.cf .
+     install -m 640 -g amavis /usr/share/spamassassin-plugin-dqs/sh.cf .
+
+   With HBL also:
+
+     install -m 644 /usr/share/spamassassin-plugin-dqs/sh_hbl_scores.cf .
+     install -m 640 -g amavis /usr/share/spamassassin-plugin-dqs/sh_hbl.cf .
+
+3. Put the key in place of your_DQS_key (it is a part of every DNS query
+   name); without HBL leave out sh_hbl.cf. sed keeps the permissions; it
+   shows the key in the process list while it runs, on a shared host use an
+   editor instead:
+
+     sed -i 's/your_DQS_key/YOUR_KEY/g' sh.cf sh_hbl.cf
+
+4. Check the config and reload the daemon: spamassassin --lint (from the
+   spamassassin package), then restart spamd or amavisd.
+
+The copies are not updated with the package. After an upgrade compare them
+with /usr/share/spamassassin-plugin-dqs and repeat the steps if needed.
+
+A setup made after README.md is switched over by the same steps: the new
+sh.pre loads SH.pm from this package, which keeps the key out of the
+reports. /etc/mail/spamassassin/SH.pm can be removed then.
+
+To turn HBL off remove sh_hbl.cf and sh_hbl_scores.cf. To turn DQS off,
+also before removing the package (sh.pre loads the plugin from it), remove
+sh.pre, sh.cf, sh_scores.cf, sh_hbl.cf and sh_hbl_scores.cf. Then lint and
+restart as in step 4.

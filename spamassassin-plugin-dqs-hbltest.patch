@@ -1,0 +1,33 @@
+The key goes to dig on stdin and stays out of the messages; a failed lookup
+is no answer about the key.
+diff -urN a/4.0.0+/hbltest.sh b/4.0.0+/hbltest.sh
+--- a/4.0.0+/hbltest.sh
++++ b/4.0.0+/hbltest.sh
+@@ -7,12 +7,23 @@
+ echo -n "Please input your DQS key: "
+ read DQSKEY
+ echo -n "Looking up test record for HBL... "
+-output=`dig +short TV7QRQPGBKF4X3K4T5QYILRI3SP5CIWVIIOH25YUOGVOJ3SBTYNA._cw.$DQSKEY.hbl.dq.spamhaus.net`
++# an unknown key gets REFUSED, which a resolver reports as SERVFAIL like its own
++# failures; only the ZEN test record proves the key. dig reads it from stdin
++zen=`echo "2.0.0.127.$DQSKEY.zen.dq.spamhaus.net A" | dig +short -f -`
++case "$zen" in
++*127.0.0.*) ;;
++*)
++    echo "failed"
++    echo "No answer for the ZEN test record: the DQS key is not valid or DNS lookups do not work"
++    exit 1
++    ;;
++esac
++output=`echo "TV7QRQPGBKF4X3K4T5QYILRI3SP5CIWVIIOH25YUOGVOJ3SBTYNA._cw.$DQSKEY.hbl.dq.spamhaus.net A" | dig +short -f -`
+ echo "done"
+ if [ "$output" = "127.0.3.20" ]; then
+-    echo "Your DQS key $DQSKEY is enabled for HBL"
++    echo "Your DQS key is enabled for HBL"
+     echo "You can copy sh_hbl.cf and sh_hbl_scores.cf if you want HBL enabled"
+ else
+-    echo "Your DQS key $DQSKEY is -=NOT=- enabled for HBL"
+-    echo "Please *do not* copy sh_hbl.cf and sh_hbl_scores.cf"
++    # a key without HBL gets REFUSED, seen as SERVFAIL, like a failed lookup
++    echo "HBL access could not be confirmed. Please *do not* copy sh_hbl.cf and sh_hbl_scores.cf"
+ fi

@@ -1,0 +1,74 @@
+Keep the DQS key out of the spam report and the _RBL_ tag:
+- SH.pm put the lookup zone in the URIHash rule description
+  (https://github.com/spamhaus/spamassassin-dqs/pull/65)
+- SpamAssassin logs "<ip> listed in <zone>" for check_rbl rules without the
+  __ prefix, so those become subrules behind metas, as upstream does for SBL/PBL
+- _RBL_ carries every positive DNS question, SH.pm masks the key label there
+diff -urN a/4.0.0+/sh.cf b/4.0.0+/sh.cf
+--- a/4.0.0+/sh.cf	2023-10-17 10:14:17.000000000 +0200
++++ b/4.0.0+/sh.cf	2026-12-04 23:05:53.448664804 +0100
+@@ -30,8 +30,9 @@
+   meta		RCVD_IN_SBL_DROP	__RCVD_IN_SBL_DROP
+ 
+ #  score		RCVD_IN_XBL		0
+-  header	RCVD_IN_XBL		eval:check_rbl('zendqs', 'your_DQS_key.zen.dq.spamhaus.net.', '^127\.0\.0\.[4567]$')
+-  tflags	RCVD_IN_XBL		net
++  header	__RCVD_IN_XBL		eval:check_rbl('zendqs', 'your_DQS_key.zen.dq.spamhaus.net.', '^127\.0\.0\.[4567]$')
++  tflags	__RCVD_IN_XBL		net
++  meta		RCVD_IN_XBL		__RCVD_IN_XBL
+ 
+   header	__RCVD_IN_PBL		eval:check_rbl('zendqs', 'your_DQS_key.zen.dq.spamhaus.net.', '^127\.0\.0\.1[01]$')
+   tflags	__RCVD_IN_PBL		net
+@@ -155,8 +156,10 @@
+   uridnssub URIBL_ZEN_BLOCKED_OPENDNS  your_DQS_key.zen.dq.spamhaus.net.       A   127.255.255.254
+   uridnssub URIBL_ZEN_BLOCKED  your_DQS_key.zen.dq.spamhaus.net.       A   127.255.255.255
+ 
+-  header RCVD_IN_ZEN_BLOCKED_OPENDNS    eval:check_rbl('zendqs-lastexternal', 'your_DQS_key.zen.dq.spamhaus.net.', '^127\.255\.255\.254$')
+-  header RCVD_IN_ZEN_BLOCKED    eval:check_rbl('zendqs-lastexternal', 'your_DQS_key.zen.dq.spamhaus.net.', '^127\.255\.255\.255$')
++  header __RCVD_IN_ZEN_BLOCKED_OPENDNS    eval:check_rbl('zendqs-lastexternal', 'your_DQS_key.zen.dq.spamhaus.net.', '^127\.255\.255\.254$')
++  meta RCVD_IN_ZEN_BLOCKED_OPENDNS	__RCVD_IN_ZEN_BLOCKED_OPENDNS
++  header __RCVD_IN_ZEN_BLOCKED    eval:check_rbl('zendqs-lastexternal', 'your_DQS_key.zen.dq.spamhaus.net.', '^127\.255\.255\.255$')
++  meta RCVD_IN_ZEN_BLOCKED	__RCVD_IN_ZEN_BLOCKED
+ 
+ 
+   urirhssub	SH_DBL_ABUSED_FULLHOST	your_DQS_key.dbl.dq.spamhaus.net.	A 127.0.1.102-106
+diff -urN a/4.0.0+/SH.pm b/4.0.0+/SH.pm
+--- a/4.0.0+/SH.pm	2023-10-17 10:14:17.000000000 +0200
++++ b/4.0.0+/SH.pm	2026-12-04 23:05:53.522434937 +0100
+@@ -362,7 +362,7 @@
+             return 0 if ($addr eq '');
+             if ($addr =~ $prs->{zone_match}) {
+                 dbg("HIT! $digest.$prs->{zone} = $addr ($uri)");
+-                $self->_add_desc($pms, $uri, "URIHash hit at $prs->{zone}");
++                $self->_add_desc($pms, $uri, "URIHash hit");
+                 return 1;
+             }
+             return 0;
+@@ -387,7 +387,7 @@
+                 $pms->{urihash_lookup_cache}{"$digest.$prs->{zone}"} = $rr->address;
+                 if ($rr->address =~ $prs->{zone_match}) {
+                     dbg("HIT! $digest.$prs->{zone} = $rr->{address} ($uri)");
+-                    $self->_add_desc($pms, $uri, "URIHash hit at $prs->{zone}");
++                    $self->_add_desc($pms, $uri, "URIHash hit");
+                     return 1;
+                 }
+                 else {
+@@ -461,6 +461,18 @@
+     return _urihash($self, $pms, @args);
+ }
+ 
++# _RBL_ lists the full DNS question of every positive answer
++sub check_post_dnsbl {
++    my ($self, $opts) = @_;
++    my $pms = $opts->{permsgstatus};
++
++    my $rbl = $pms->get_tag('RBL');
++    return if !defined $rbl;
++    if ($rbl =~ s/[^.:<>\s]+(?=\.[a-z]+\.dq\.spamhaus\.net\.?(?![\w.-]))/DQS_KEY/gi) {
++        $pms->set_tag('RBL', $rbl);
++    }
++}
++
+ 
+ 
+ 
